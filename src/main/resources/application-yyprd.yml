@@ -14,7 +14,7 @@ spring:
 
 storage:
   base:
-    path: D:/Soft/PersonalSoft/Server/file-storage/data/
+    path: D:/usr/data/file-storage/data
     url: http://api.filestorage.yms.top/file/storage/
   write-strategy: RING
 
