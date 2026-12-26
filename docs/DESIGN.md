@@ -110,3 +110,46 @@ mingyang-file-storage-view (Vue3) ───┘                                  
 - 业务接口：旧文件 download/元数据读取、upload→preview→download→delete 全链路、鉴权 400/401 通过；异常堆栈确认请求运行于 `java.lang.VirtualThread`；
 - 管理接口：admin 登录（错密码拒绝/正确签发）、未登录 401、overview/files/systems/logs 查询与 systems 增改删、CORS 预检 200、业务头访问 `/admin` 返回 401 全部通过；
 - 测试产生数据已清理，数据库恢复初始状态。
+
+---
+
+## 9. v2 能力扩展（分片/Range/秒传/回收站/巡检配额/预览）
+
+在 v1 基线上按需求补齐 6 项能力，全部保持存量契约与旧数据兼容。
+
+### 9.1 数据库变更（`docs/sql/upgrade-v2.sql`，幂等）
+- `t_file_meta`：`deleted tinyint(1) DEFAULT 0`、`delete_time datetime`、`idx_md5`、`idx_sys_deleted`；
+- `t_upload_session`：分片上传会话（session_id/file_name/file_size/chunk_size/total_chunks/md5/status/file_id/sys_id）；
+- `t_upload_chunk`：已上传分片（`uk_session_chunk(session_id, chunk_index)` 唯一约束，避免并发丢更新）；
+- `t_system_quota`：按 `sys_id` 的 `max_size`、`max_files`、`enabled`（0 表示不限）。
+
+### 9.2 分片上传与断点续传（`ChunkUploadController` / `ChunkUploadServiceImpl`）
+- 流程：`init`（按 `fileSize/chunkSize` 算 `totalChunks`，md5 命中秒传返回 `instant=true`）→ `upload`（分片写 `basePath/.upload_tmp/{sessionId}/{index}`，幂等记 `t_upload_chunk`）→ `status`（返回已上传分片序号供前端跳过）→ `complete`（按序合并到临时 `_merged`，调用 `StorageServiceImpl.persistFile` 复用秒传/配额/落盘/元数据，最后清理临时目录与记录）→ `abort`；
+- 临时分片隔离在 `.upload_tmp/`，巡检时排除；提供 `cleanupExpiredSessions(hours)` 供后续定时任务清理过期会话。
+
+### 9.3 Range 断点下载
+`StorageServiceImpl.fileResponse` 解析 `Range: bytes=start-end / start- / -suffix`，返回 `206 Partial Content` + `Content-Range` + `Accept-Ranges: bytes`，非法范围返回 `416`。
+实现要点：用 `RangeInputStream`（`FilterInputStream` 限定读取区间）+ `InputStreamResource` 作为响应体，避免 `ResourceRegion` 在 `application/json` 类型下被 Jackson 误序列化的问题。
+
+### 9.4 MD5 去重秒传
+`persistFile` 落盘前后均以 `md5 + size + deleted=0` 查重：命中则删除新落盘文件、直接复用已有 `fileId`（秒传不消耗配额）；`chunk/init` 支持客户端携带 `md5` 在上传前直接命中秒传。
+
+### 9.5 回收站 / 软删除
+- 业务 `DELETE /file/storage/delete/{id}` 与管理 `DELETE /admin/files/{fileId}` 均改为软删除（标记 `deleted=1, delete_time=now`，保留磁盘文件）；
+- 所有查询（findByFileId / listFiles / overview / 去重 / 巡检 / 配额统计）统一加 `deleted=0`；
+- 管理端 `/admin/recycle` 提供列表、恢复、彻底删除（真删磁盘+元数据+缩略图缓存）、清空。
+
+### 9.6 一致性巡检与配额（`AdminServiceImpl`）
+- `inspect`：遍历 `basePath` 磁盘文件（排除 `.upload_tmp/`、`.thumb/`）与库内 `path` 集合比对，输出 `missingOnDisk`（库有盘无）、`orphanOnDisk`（盘有库无）、各计数与最多 100 条样例；
+- `listQuotas`：配额表 ∪ 文件表 `sys_id`，聚合 deleted=0 的文件数与容量；`saveQuota/deleteQuota` 维护配额；
+- `checkQuota`：上传与分片合并写库前按 `sys_id` 校验 `max_size`/`max_files`，超限抛 `IllegalArgumentException` → 400。
+
+### 9.7 在线预览与缩略图（`PreviewServiceImpl`）
+- 依赖（均在本地 m2）：`thumbnailator 0.4.8`、`pdfbox 2.0.31`、`tika-core 2.9.2`、`poi-ooxml / poi-scratchpad 5.2.5`；
+- 缩略图：图片用 Thumbnailator 缩放、PDF 用 PDFRenderer 渲染首页，结果缓存 `basePath/.thumb/{fileId}_{size}.png`，不支持类型返回 415；
+- 文本预览：纯文本直接读前 256KB、PDF 用 PDFTextStripper（前 5 页）、Office 用 POI（docx/xlsx/xls/pptx/doc），截断上限 20000 字，返回 `PreviewTextVo{supported, content, truncated}`；
+- `filter.excludePath` 增加 `/file/storage/thumbnail/`、`/file/storage/preview-text/`（与 download/preview 同级免鉴权，便于 `<img src>` 直接加载）。
+
+### 9.8 v2 验证记录
+- 后端 45 个源文件编译打包通过；Java 8 SDK 编译运行端到端通过（major 52）；
+- 实测：Range 206/416、4 分片上传→断点 status→合并（MD5 与源文件一致）→秒传 instant、软删除→回收站→恢复→彻底删除、PNG 缩略图 200、文本预览、配额超限 400/解除后恢复、CORS 预检与域名链路全部符合预期；测试数据已清理，库恢复 44 文件 / 1475 日志。

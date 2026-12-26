@@ -24,6 +24,10 @@ public class FileMetaEntity {
     private String path;
     private String fileId;
     private String sysId;
+    /** 软删除标记：0-正常 1-回收站 */
+    private Integer deleted;
+    /** 软删除时间 */
+    private LocalDateTime deleteTime;
 
     public Long getId() {
         return id;
@@ -103,5 +107,21 @@ public class FileMetaEntity {
 
     public void setSysId(String sysId) {
         this.sysId = sysId;
+    }
+
+    public Integer getDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(Integer deleted) {
+        this.deleted = deleted;
+    }
+
+    public LocalDateTime getDeleteTime() {
+        return deleteTime;
+    }
+
+    public void setDeleteTime(LocalDateTime deleteTime) {
+        this.deleteTime = deleteTime;
     }
 }

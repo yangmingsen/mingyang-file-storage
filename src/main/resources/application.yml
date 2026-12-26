@@ -35,7 +35,7 @@ mybatis-plus:
 
 # 与旧版一致的免鉴权前缀（逗号分隔）
 filter:
-  excludePath: /file/storage/download/,/file/storage/preview/
+  excludePath: /file/storage/download/,/file/storage/preview/,/file/storage/thumbnail/,/file/storage/preview-text/
 
 # 管理后台登录账号（可通过 ADMIN_USERNAME / ADMIN_PASSWORD 环境变量覆盖）
 admin:

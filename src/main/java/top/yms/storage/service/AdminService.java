@@ -31,4 +31,28 @@ public interface AdminService {
 
     PageResult<RequestLogEntity> listLogs(int page, int size, String reqSysId, String reqPath,
                                           String startDate, String endDate);
+
+    /** 回收站列表（软删除的文件） */
+    PageResult<AdminFileVo> listRecycle(int page, int size, String keyword);
+
+    /** 从回收站恢复文件 */
+    void restoreFile(String fileId);
+
+    /** 彻底删除文件（删磁盘 + 删元数据） */
+    void purgeFile(String fileId);
+
+    /** 清空回收站 */
+    int emptyRecycle();
+
+    /** 磁盘与数据库一致性巡检 */
+    top.yms.storage.entity.admin.InspectVo inspect();
+
+    /** 各系统配额与用量 */
+    List<top.yms.storage.entity.admin.QuotaVo> listQuotas();
+
+    /** 设置系统配额（maxSize/maxFiles 为 0 表示不限） */
+    void saveQuota(String sysId, long maxSize, int maxFiles, boolean enabled);
+
+    /** 删除系统配额配置 */
+    void deleteQuota(String sysId);
 }

@@ -36,13 +36,13 @@ public class StorageController {
     }
 
     @GetMapping("/download/{id}")
-    public ResponseEntity<Resource> download(@PathVariable String id) {
-        return storageService.download(id);
+    public ResponseEntity<?> download(@PathVariable String id, HttpServletRequest request) {
+        return storageService.download(id, request);
     }
 
     @GetMapping("/preview/{id}")
-    public ResponseEntity<Resource> preview(@PathVariable String id) {
-        return storageService.preview(id);
+    public ResponseEntity<?> preview(@PathVariable String id, HttpServletRequest request) {
+        return storageService.preview(id, request);
     }
 
     @DeleteMapping("/delete/{id}")

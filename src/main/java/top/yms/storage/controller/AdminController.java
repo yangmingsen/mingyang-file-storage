@@ -17,8 +17,11 @@ import top.yms.storage.entity.DeleteResp;
 import top.yms.storage.entity.RequestLogEntity;
 import top.yms.storage.entity.admin.AdminFileVo;
 import top.yms.storage.entity.admin.AdminSystemDto;
+import top.yms.storage.entity.admin.InspectVo;
 import top.yms.storage.entity.admin.OverviewVo;
 import top.yms.storage.entity.admin.PageResult;
+import top.yms.storage.entity.admin.QuotaDto;
+import top.yms.storage.entity.admin.QuotaVo;
 import top.yms.storage.service.AdminService;
 
 import java.util.List;
@@ -153,5 +156,60 @@ public class AdminController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
         return BaseResponse.success(adminService.listLogs(page, size, reqSysId, reqPath, startDate, endDate));
+    }
+
+    /** 回收站列表 */
+    @GetMapping("/recycle")
+    public BaseResponse<PageResult<AdminFileVo>> listRecycle(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword) {
+        return BaseResponse.success(adminService.listRecycle(page, size, keyword));
+    }
+
+    /** 恢复回收站文件 */
+    @PostMapping("/recycle/restore")
+    public BaseResponse<Object> restoreFile(@RequestParam String fileId) {
+        adminService.restoreFile(fileId);
+        return BaseResponse.success(null);
+    }
+
+    /** 彻底删除（不可恢复） */
+    @DeleteMapping("/recycle/{fileId}")
+    public BaseResponse<Object> purgeFile(@PathVariable String fileId) {
+        adminService.purgeFile(fileId);
+        return BaseResponse.success(null);
+    }
+
+    /** 清空回收站 */
+    @DeleteMapping("/recycle")
+    public BaseResponse<Object> emptyRecycle() {
+        return BaseResponse.success(adminService.emptyRecycle());
+    }
+
+    /** 磁盘与数据库一致性巡检 */
+    @GetMapping("/inspect")
+    public BaseResponse<InspectVo> inspect() {
+        return BaseResponse.success(adminService.inspect());
+    }
+
+    /** 各系统配额与用量 */
+    @GetMapping("/quotas")
+    public BaseResponse<List<QuotaVo>> listQuotas() {
+        return BaseResponse.success(adminService.listQuotas());
+    }
+
+    /** 设置系统配额 */
+    @PutMapping("/quotas")
+    public BaseResponse<Object> saveQuota(@RequestBody QuotaDto dto) {
+        adminService.saveQuota(dto.getSysId(), dto.getMaxSize(), dto.getMaxFiles(), dto.isEnabled());
+        return BaseResponse.success(null);
+    }
+
+    /** 删除系统配额配置 */
+    @DeleteMapping("/quotas")
+    public BaseResponse<Object> deleteQuota(@RequestParam String sysId) {
+        adminService.deleteQuota(sysId);
+        return BaseResponse.success(null);
     }
 }

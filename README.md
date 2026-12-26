@@ -41,12 +41,20 @@ java -jar target/mingyang-file-storage.jar --spring.profiles.active=dev --server
 | POST | `/file/storage/upload` | 需要 | multipart 字段 `file`，流式落盘 + MD5 + 写 `t_file_meta` |
 | GET | `/file/storage/download/{id}` | 免鉴权 | 按 `file_id` 下载（Content-Disposition attachment） |
 | GET | `/file/storage/preview/{id}` | 免鉴权 | 按 `file_id` 预览/内联返回 |
-| DELETE | `/file/storage/delete/{id}` | 需要 | 删磁盘文件 + 删元数据 |
+| DELETE | `/file/storage/delete/{id}` | 需要 | **软删除**（标记 `deleted=1`，移入回收站，磁盘文件保留） |
 | GET | `/file/storage/get-meta-info/{id}` | 需要 | 返回 `FileMetaVo`（含 `absolutePath`） |
+| GET/POST | `/file/storage/download/{id}`、`preview/{id}` | 免鉴权 | 支持 `Range` 断点下载（206 / 416） |
+| GET | `/file/storage/thumbnail/{id}?size=` | 免鉴权 | 图片/PDF 首页缩略图（缓存于 `.thumb/`） |
+| GET | `/file/storage/preview-text/{id}` | 免鉴权 | 纯文本/PDF/Office 内容抽取预览 |
+| POST | `/file/storage/chunk/init` | 需要 | 分片上传初始化（md5 命中秒传 `instant=true`） |
+| GET | `/file/storage/chunk/status?sessionId=` | 需要 | 查询已上传分片（断点续传） |
+| POST | `/file/storage/chunk/upload?sessionId=&chunkIndex=` | 需要 | 上传单个分片（幂等） |
+| POST | `/file/storage/chunk/complete?sessionId=` | 需要 | 按序合并、MD5 去重、配额校验、写元数据 |
+| DELETE | `/file/storage/chunk/abort?sessionId=` | 需要 | 取消会话并清理临时分片 |
 
 - 授权头缺失 → `400`；token 与 `t_authorized_system.auth_token` 不匹配 → `401`；
 - 鉴权通过后写 `t_request_log`；`filter.excludePath` 前缀免鉴权，日志记 `unknown`；
-- 响应统一 `BaseResponse`（`000000` 成功 / `999999` 失败）。
+- 响应统一 `BaseResponse`（`000000` 成功 / `999999` 失败）；单片与分片上传均做 **MD5 去重秒传** 与 **系统容量配额校验**（超限 400）。
 
 ### 管理接口 `/admin/**`（独立 admin 登录态，`Authorization: Bearer <token>`）
 
@@ -62,6 +70,20 @@ java -jar target/mingyang-file-storage.jar --spring.profiles.active=dev --server
 | PUT | `/admin/systems/{id}` | 修改授权系统 |
 | DELETE | `/admin/systems/{id}` | 删除授权系统 |
 | GET | `/admin/logs` | 请求日志分页（reqSysId/reqPath/日期筛选） |
+| GET | `/admin/recycle` | 回收站列表（软删除文件） |
+| POST | `/admin/recycle/restore?fileId=` | 从回收站恢复 |
+| DELETE | `/admin/recycle/{fileId}` | 彻底删除（删磁盘 + 元数据） |
+| DELETE | `/admin/recycle` | 清空回收站 |
+| GET | `/admin/inspect` | 磁盘与数据库一致性巡检（缺失/孤儿文件） |
+| GET | `/admin/quotas` | 各系统配额与用量 |
+| PUT | `/admin/quotas` | 设置系统配额（maxSize/maxFiles/enabled） |
+| DELETE | `/admin/quotas?sysId=` | 移除系统配额配置 |
+
+## 数据库升级（v2）
+
+执行 `docs/sql/upgrade-v2.sql`（幂等，全为加字段/加索引/建新表，旧数据零迁移）：
+- `t_file_meta` 增 `deleted`（默认 0）、`delete_time`、`idx_md5`、`idx_sys_deleted`；
+- 新建 `t_upload_session`、`t_upload_chunk`（分片上传）、`t_system_quota`（配额）。
 
 管理员默认账号见 `application.yml` 的 `admin` 节点（可用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 环境变量覆盖），**生产环境务必修改默认口令**。管理端查询不写 `t_request_log`，避免淹没第三方调用日志；已配置 CORS 与 OPTIONS 预检放行。
 

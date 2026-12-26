@@ -16,9 +16,13 @@ public interface StorageService {
 
     BaseResponse<UploadResp> storage(MultipartFile file, HttpServletRequest request);
 
-    ResponseEntity<Resource> download(String fileId);
+    ResponseEntity<?> download(String fileId);
 
-    ResponseEntity<Resource> preview(String fileId);
+    ResponseEntity<?> download(String fileId, HttpServletRequest request);
+
+    ResponseEntity<?> preview(String fileId);
+
+    ResponseEntity<?> preview(String fileId, HttpServletRequest request);
 
     BaseResponse<DeleteResp> delete(String fileId);
 
