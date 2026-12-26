@@ -1,0 +1,24 @@
+server:
+  port: 9005
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/file_storage_prov?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8
+    username: root
+    password: ymsyms
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 8
+      connection-timeout: 30000
+
+storage:
+  base:
+    path: D:/Soft/PersonalSoft/Server/file-storage/data/
+    url: http://api.filestorage.yms.top/file/storage/
+  write-strategy: RING
+
+# 日志配置（由 logback-spring.xml 读取；路径分隔符用 / 兼容 Windows/Linux）
+log:
+  home: /logs/file-storage
+  file-prefix: fs-server-prd

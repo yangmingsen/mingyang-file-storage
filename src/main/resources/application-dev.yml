@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/file_storage_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8
+    username: root
+    password: ymsyms
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 4
+      connection-timeout: 30000
+
+storage:
+  base:
+    path: D:/TestEnv/file-storage/
+    url: http://api.filestoragetest.yms.top/file/storage/
+  write-strategy: RING # HASH-hash模式 DATE-日期模式 RING-环形模式
+
+# 日志配置（由 logback-spring.xml 读取；路径分隔符用 / 兼容 Windows/Linux）
+log:
+  home: /logs/dev/file-storage
+  file-prefix: fs-server-dev

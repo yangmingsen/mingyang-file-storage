@@ -1,0 +1,44 @@
+server:
+  port: 8005
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  tomcat:
+    # 允许 500MB 大文件上传时 Server 完整读取并给出明确响应
+    max-swallow-size: -1
+    # 开启虚拟线程后无需配置平台线程池大小（每个请求一个虚拟线程）
+
+spring:
+  application:
+    name: mingyang-file-storage
+  profiles:
+    active: dev
+  # Java 21 虚拟线程：Tomcat 每个请求由虚拟线程处理，阻塞式 JDBC / 文件 IO 无需额外改造
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 500MB
+      max-request-size: 500MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 与旧版一致的免鉴权前缀（逗号分隔）
+filter:
+  excludePath: /file/storage/download/,/file/storage/preview/
+
+# 管理后台登录账号（可通过 ADMIN_USERNAME / ADMIN_PASSWORD 环境变量覆盖）
+admin:
+  username: admin
+  password: admin123
+  token-hours: 24
